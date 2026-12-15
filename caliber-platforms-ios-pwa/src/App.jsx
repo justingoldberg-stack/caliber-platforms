@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   FileText, PlusCircle, AlertTriangle, RefreshCw, ShieldCheck,
   Crown, Users, Sparkles, TrendingUp, Send, CheckCircle2,
-  Copy, Check, LogOut, Settings, Calendar
+  Copy, Check, LogOut, Settings, Calendar, Trash2
 } from 'lucide-react';
 
 const ALLOWED_DOMAIN = 'caliberinc.co';
@@ -18,7 +18,7 @@ const PLATFORMS = [
   { id: 'beehiiv', name: 'Beehiiv', lead: 'Becca Hutson', badge: 'BH', color: 'text-amber-800 bg-amber-50 border-amber-200' },
 ];
 
-const INITIAL_DATA = {
+const EMPTY_DATA = {
   youtube: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
   linkedin: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
   meta: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
@@ -35,8 +35,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('report');
   const [selectedPlatform, setSelectedPlatform] = useState('all');
   const [platformData, setPlatformData] = useState(() => {
-    const saved = localStorage.getItem('caliber_platform_data');
-    return saved ? JSON.parse(saved) : INITIAL_DATA;
+    const saved = localStorage.getItem('caliber_platform_data_v2');
+    return saved ? JSON.parse(saved) : EMPTY_DATA;
   });
 
   const [asanaToken, setAsanaToken] = useState(() => localStorage.getItem('caliber_asana_token') || '');
@@ -60,8 +60,17 @@ export default function App() {
   const [copiedReport, setCopiedReport] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('caliber_platform_data', JSON.stringify(platformData));
+    localStorage.removeItem('caliber_platform_data');
+    localStorage.setItem('caliber_platform_data_v2', JSON.stringify(platformData));
   }, [platformData]);
+
+  const handleResetAllData = () => {
+    localStorage.removeItem('caliber_platform_data');
+    localStorage.removeItem('caliber_platform_data_v2');
+    setPlatformData(EMPTY_DATA);
+    setSyncStatus('synced');
+    setSyncMessage('All local contacts and report entries cleared.');
+  };
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -134,7 +143,7 @@ export default function App() {
           }
           if (task.created_at) {
             const d = task.created_at.slice(0, 10);
-            if (d > pData.lastContactDate) pData.lastContactDate = d;
+            if (pData.lastContactDate === '—' || d > pData.lastContactDate) pData.lastContactDate = d;
           }
         });
         return next;
@@ -163,18 +172,10 @@ export default function App() {
       `Submitted By: ${userEmail} (${payload.team})`,
       `Last Known Contact Date: ${payload.contactDate}`,
       payload.contactName ? `Platform Contact: ${payload.contactName} (${payload.contactTitle || 'Partner'}) ${payload.isSenior ? '[SENIOR-MOST]' : ''}` : '',
-      payload.insights ? `
-Insights / Trends Working:
-${payload.insights}` : '',
-      payload.betas ? `
-Betas / Rollouts:
-${payload.betas}` : '',
-      payload.nextStep ? `
-Recommended Next Step:
-${payload.nextStep}` : '',
-      payload.escalation ? `
-Escalation Flagged:
-${payload.escalation}` : '',
+      payload.insights ? `\nInsights / Trends Working:\n${payload.insights}` : '',
+      payload.betas ? `\nBetas / Rollouts:\n${payload.betas}` : '',
+      payload.nextStep ? `\nRecommended Next Step:\n${payload.nextStep}` : '',
+      payload.escalation ? `\nEscalation Flagged:\n${payload.escalation}` : '',
     ].filter(Boolean).join('\n');
 
     const res = await fetch('https://app.asana.com/api/1.0/tasks', {
@@ -278,8 +279,7 @@ ${payload.escalation}` : '',
     const lines = [
       `CALIBER MONTHLY PLATFORM READOUT — ${monthLabel.toUpperCase()}`,
       `Leads: Justin Goldberg & Becca Hutson | Internal (@${ALLOWED_DOMAIN})`,
-      `========================================================
-`
+      `========================================================\n`
     ];
     PLATFORMS.forEach((p) => {
       const d = platformData[p.id];
@@ -293,8 +293,7 @@ ${payload.escalation}` : '',
       lines.push(`- Last Contact: ${d.lastContactDate} by ${d.lastContactBy}`);
       if (d.insights.length) lines.push(`- Insights/Trends: ${d.insights.join(' | ')}`);
       if (d.betas.length) lines.push(`- Betas/Rollouts: ${d.betas.join(' | ')}`);
-      lines.push(`- Next Steps: ${d.nextSteps}
-`);
+      lines.push(`- Next Steps: ${d.nextSteps}\n`);
     });
     navigator.clipboard.writeText(lines.join('\n'));
     setCopiedReport(true);
@@ -313,7 +312,6 @@ ${payload.escalation}` : '',
     );
   }, [platformData]);
 
-  // --- CALIBER BRANDED ACCESS GATE (@caliberinc.co) ---
   if (!userEmail) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] text-[#111111] flex flex-col justify-between p-6 pt-safe pb-safe">
@@ -360,11 +358,6 @@ ${payload.escalation}` : '',
               Sign In to Caliber Platforms
             </button>
           </form>
-
-          <div className="p-4 rounded-lg bg-white border border-[#E5E2DC] text-xs text-[#444444] space-y-1">
-            <p className="font-bold text-[#111111]">Install on iPhone</p>
-            <p>Open in Safari, tap <span className="font-semibold text-[#111111]">Share</span>, and select <span className="font-semibold text-[#111111]">Add to Home Screen</span>.</p>
-          </div>
         </div>
       </div>
     );
@@ -376,7 +369,6 @@ ${payload.escalation}` : '',
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#111111] flex flex-col pb-24">
-      {/* Caliber Editorial Masthead */}
       <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-md border-b border-[#111111] px-4 pt-safe pb-3">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div>
@@ -467,7 +459,6 @@ ${payload.escalation}` : '',
                       </div>
                     </div>
 
-                    {/* Senior-Most Contact */}
                     <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#111111]/20 space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#111111]">
@@ -490,7 +481,6 @@ ${payload.escalation}` : '',
                       )}
                     </div>
 
-                    {/* Other Mapped Contacts */}
                     {otherContacts.length > 0 && (
                       <div className="space-y-1.5">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#555555] flex items-center gap-1.5">
@@ -516,37 +506,42 @@ ${payload.escalation}` : '',
                       </div>
                     )}
 
-                    {/* Insights & Trends */}
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                         <TrendingUp className="w-3.5 h-3.5" />
                         Insights & Trends Working
                       </p>
-                      <ul className="space-y-1.5">
-                        {data.insights.map((item, idx) => (
-                          <li key={idx} className="text-xs text-[#222222] leading-relaxed pl-3 border-l-2 border-emerald-700/50">
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
+                      {data.insights.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {data.insights.map((item, idx) => (
+                            <li key={idx} className="text-xs text-[#222222] leading-relaxed pl-3 border-l-2 border-emerald-700/50">
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-[#777777]">No insights logged yet.</p>
+                      )}
                     </div>
 
-                    {/* Betas & Rollouts */}
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-sky-900 flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5" />
                         Betas & Rollouts
                       </p>
-                      <ul className="space-y-1.5">
-                        {data.betas.map((item, idx) => (
-                          <li key={idx} className="text-xs text-[#222222] leading-relaxed pl-3 border-l-2 border-sky-800/50">
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
+                      {data.betas.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {data.betas.map((item, idx) => (
+                            <li key={idx} className="text-xs text-[#222222] leading-relaxed pl-3 border-l-2 border-sky-800/50">
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-[#777777]">No betas or rollouts logged yet.</p>
+                      )}
                     </div>
 
-                    {/* Lead Priority Next Step */}
                     <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E5E2DC]">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#666666] mb-1">
                         Lead Priority Next Step
@@ -647,14 +642,14 @@ ${payload.escalation}` : '',
               </p>
               <input
                 type="text"
-                placeholder="Contact Name (e.g. Sarah Jenkins)"
+                placeholder="Contact Name"
                 value={formContactName}
                 onChange={(e) => setFormContactName(e.target.value)}
                 className="w-full px-3.5 py-3 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-sm text-[#111111] placeholder-[#888888] focus:outline-none focus:border-[#111111]"
               />
               <input
                 type="text"
-                placeholder="Role / Title (e.g. Director, Media Partnerships)"
+                placeholder="Role / Title"
                 value={formContactTitle}
                 onChange={(e) => setFormContactTitle(e.target.value)}
                 className="w-full px-3.5 py-3 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-sm text-[#111111] placeholder-[#888888] focus:outline-none focus:border-[#111111]"
@@ -741,6 +736,12 @@ ${payload.escalation}` : '',
               <p className="font-bold text-[#111111]">Caliber Escalation Protocol</p>
               <p>1. Route in to Lead → 2. Lead engages Senior-Most Contact directly → 3. Close loop & log outcome.</p>
             </div>
+
+            {allEscalations.length === 0 && (
+              <div className="p-6 rounded-xl bg-white border border-[#DCD8D0] text-center text-xs text-[#666666]">
+                No escalations logged yet.
+              </div>
+            )}
 
             {allEscalations.map((esc) => (
               <div key={esc.id} className="p-4 rounded-xl bg-white border border-[#DCD8D0] space-y-2">
@@ -833,6 +834,21 @@ ${payload.escalation}` : '',
 
             <div className="rounded-xl bg-white border border-[#DCD8D0] p-4 flex items-center justify-between">
               <div>
+                <p className="text-xs font-bold text-[#111111]">Reset Local Report Data</p>
+                <p className="text-[11px] text-[#666666]">Clears any cached entries on this device</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetAllData}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-xs font-semibold text-[#111111] active:bg-[#EAE7E1]"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear Data
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-white border border-[#DCD8D0] p-4 flex items-center justify-between">
+              <div>
                 <p className="text-xs text-[#666666]">Signed in as</p>
                 <p className="text-sm font-bold text-[#111111]">{userEmail}</p>
               </div>
@@ -848,7 +864,6 @@ ${payload.escalation}` : '',
         )}
       </main>
 
-      {/* Bottom iOS Tab Bar */}
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-lg border-t border-[#DCD8D0] px-2 pt-2 pb-safe">
         <div className="max-w-2xl mx-auto grid grid-cols-4 gap-1">
           <button
