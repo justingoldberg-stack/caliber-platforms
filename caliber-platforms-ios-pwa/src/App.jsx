@@ -280,8 +280,7 @@ ${payload.nextStep}` : '',
       payload.escalation ? `
 Escalation Flagged:
 ${payload.escalation}` : '',
-    ].filter(Boolean).join('
-');
+    ].filter(Boolean).join('\n');
 
     const res = await fetch('https://app.asana.com/api/1.0/tasks', {
       method: 'POST',
@@ -402,8 +401,7 @@ ${payload.escalation}` : '',
       lines.push(`- Next Steps: ${d.nextSteps}
 `);
     });
-    navigator.clipboard.writeText(lines.join('
-'));
+    navigator.clipboard.writeText(lines.join('\n'));
     setCopiedReport(true);
     setTimeout(() => setCopiedReport(false), 2500);
   };
