@@ -1,0 +1,18 @@
+{
+  "name": "Caliber Platforms",
+  "short_name": "Caliber Platforms",
+  "description": "Internal Platform Strategy Working Group Intake & Monthly Report for Caliber (@caliberinc.co)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
