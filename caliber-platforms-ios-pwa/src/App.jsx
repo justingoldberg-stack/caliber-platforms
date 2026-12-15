@@ -19,117 +19,12 @@ const PLATFORMS = [
 ];
 
 const INITIAL_DATA = {
-  youtube: {
-    lastContactDate: '2026-12-11',
-    lastContactBy: 'Justin Goldberg',
-    contacts: [
-      { id: 'c1', name: 'Sarah Jenkins', title: 'Director, News & Digital Partnerships', team: 'Executive / Lead', isSeniorMost: true },
-      { id: 'c2', name: 'David Kim', title: 'Partner Solutions Manager', team: 'Technical / CMS', isSeniorMost: false },
-      { id: 'c3', name: 'Priya Nair', title: 'Shorts Content Strategist', team: 'Editorial / Social', isSeniorMost: false },
-    ],
-    insights: [
-      '12-18 min deep-dive explainers paired with 45s Shorts teasers via Related Video drive +22% session watch time.',
-      'Podcast video feeds receiving preferential placement on YouTube Music and CTV surfaces.'
-    ],
-    betas: [
-      'Thumbnails A/B/C Test & Compare live across Caliber channels (+6% CTR).',
-      'AI Dubbing Multi-Language Audio Q1 2027 beta slot offered.'
-    ],
-    nextSteps: 'Justin to confirm 2 flagship shows for Q1 AI Dubbing beta with Sarah Jenkins by Dec 19.',
-    escalations: [
-      { id: 'e1', issue: 'False-positive demonetization on flagship doc episode', status: 'Resolved', note: 'Bypassed queue via Sarah Jenkins; restored in 3 hrs.' }
-    ]
-  },
-  linkedin: {
-    lastContactDate: '2026-12-09',
-    lastContactBy: 'Commercial Lead',
-    contacts: [
-      { id: 'c4', name: 'Marcus Vance', title: 'Head of Editorial & Creator Strategy', team: 'Editorial / Commercial', isSeniorMost: true },
-      { id: 'c5', name: 'Hannah Abbott', title: 'B2B Media Partner Manager', team: 'Commercial', isSeniorMost: false },
-    ],
-    insights: [
-      'Native PDF document carousels + first-person executive commentary outperform link posts by 3.4x reach.',
-    ],
-    betas: [
-      'Sponsored Newsletter Boosts self-serve unit launching in January for direct subscriber acquisition.'
-    ],
-    nextSteps: 'Justin to align with Editorial & Commercial on piloting Sponsored Newsletter Boosts in January.',
-    escalations: []
-  },
-  meta: {
-    lastContactDate: '2026-12-12',
-    lastContactBy: 'Social Lead',
-    contacts: [
-      { id: 'c6', name: 'Elena Rostova', title: 'Strategic Partner Manager, Media', team: 'Lead / Social', isSeniorMost: true },
-      { id: 'c7', name: 'Carlos Mendez', title: 'Technical Partner Engineer', team: 'Product / Tech', isSeniorMost: false },
-      { id: 'c8', name: 'Rachel Cho', title: 'IG Creator & Publisher Partnerships', team: 'Social', isSeniorMost: false },
-    ],
-    insights: [
-      'Threads referral traffic up 35% MoM on breaking news hooks with conversational follow-up replies.',
-      'IG Broadcast Channels driving high-intent repeat clicks on morning briefings.'
-    ],
-    betas: [
-      'Threads Scheduled Posting & Insights API parity rolling out across CMS tools.',
-      'IG Reels Trial Mode testing hooks with non-followers before main grid.'
-    ],
-    nextSteps: 'Standardize IG Trial Reels testing across core brands; Justin to review Q1 Reels bonus with Elena.',
-    escalations: [
-      { id: 'e2', issue: 'Domain link-preview throttling on sub-brands', status: 'Resolved', note: 'Escalated to Elena; scraper cache reset & allowlist confirmed.' }
-    ]
-  },
-  tiktok: {
-    lastContactDate: '2026-12-10',
-    lastContactBy: 'Becca Hutson',
-    contacts: [
-      { id: 'c9', name: 'Devon Brooks', title: 'Lead, Publisher & Media Partnerships', team: 'Lead / Editorial', isSeniorMost: true },
-      { id: 'c10', name: 'Samira Patel', title: 'Editorial & News Partner Manager', team: 'Editorial', isSeniorMost: false },
-      { id: 'c11', name: 'Jordan Lee', title: 'Commercial Branded Content Lead', team: 'Commercial', isSeniorMost: false },
-    ],
-    insights: [
-      'Search-intent evergreen explainers generate 60%+ of views from TikTok Search after day 7.',
-      'Photo-mode carousels with bold headline overlays outperform talking-head clips on save rates.'
-    ],
-    betas: [
-      'Publisher Monetization Rev-Share Pilot (mid-roll ads on >2 min videos; closes Jan 15).'
-    ],
-    nextSteps: 'Becca to submit top 4 evergreen verticals to Devon Brooks for >2-min rev-share pilot.',
-    escalations: [
-      { id: 'e3', issue: 'Branded-content whitelisting delay on Q4 campaign', status: 'Closed', note: 'Direct escalation to Devon cleared permissions within 24 hrs.' }
-    ]
-  },
-  substack: {
-    lastContactDate: '2026-12-04',
-    lastContactBy: 'Editorial Lead',
-    contacts: [
-      { id: 'c12', name: 'Claire Lin', title: 'Head of Publisher Growth', team: 'Lead / Audience Dev', isSeniorMost: true },
-      { id: 'c13', name: 'Noah Sterling', title: 'Partner Onboarding Specialist', team: 'Audience Dev', isSeniorMost: false },
-    ],
-    insights: [
-      'Substack Notes quotes with embedded audio/video convert free readers to paid 2x faster than restacks.'
-    ],
-    betas: [
-      'Direct Video Monetization & Paywalled Clips rolling out inside posts and Notes.'
-    ],
-    nextSteps: 'Becca to host 20-min cross-brand working group audit to map recommendation pairings.',
-    escalations: []
-  },
-  beehiiv: {
-    lastContactDate: '2026-12-08',
-    lastContactBy: 'Audience Dev Lead',
-    contacts: [
-      { id: 'c14', name: 'Tyler Grant', title: 'VP, Enterprise Accounts', team: 'Lead / Commercial', isSeniorMost: true },
-      { id: 'c15', name: 'Maya Lin', title: 'Enterprise Success Manager', team: 'Audience Dev', isSeniorMost: false },
-      { id: 'c16', name: 'Owen Brooks', title: 'Ad Network Operations Lead', team: 'Commercial', isSeniorMost: false },
-    ],
-    insights: [
-      'Suppressing 90-day inactive cohorts on daily sends lifted open rates +4.8 pts and improved Gmail primary tab placement.'
-    ],
-    betas: [
-      'Web-to-Newsletter AI Personalization beta tailoring landing pages by referral source.'
-    ],
-    nextSteps: 'Audience Dev to test dynamic landing page personalization on 2 funnels; Becca to review enterprise CPMs with Tyler.',
-    escalations: []
-  }
+  youtube: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
+  linkedin: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
+  meta: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
+  tiktok: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
+  substack: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] },
+  beehiiv: { lastContactDate: '—', lastContactBy: 'None yet', contacts: [], insights: [], betas: [], nextSteps: 'No next steps logged yet.', escalations: [] }
 };
 
 export default function App() {
