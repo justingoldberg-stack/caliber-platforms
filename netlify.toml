@@ -1,0 +1,4 @@
+[build]
+  base = "caliber-platforms-ios-pwa"
+  command = "npm ci --include=dev && npm run build"
+  publish = "dist"
