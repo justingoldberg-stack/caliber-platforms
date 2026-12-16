@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   FileText, PlusCircle, AlertTriangle, RefreshCw, ShieldCheck,
   Crown, Users, Sparkles, TrendingUp, Send, CheckCircle2,
@@ -44,7 +44,7 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState('idle');
   const [syncMessage, setSyncMessage] = useState('');
 
-  const [formPlatform, setFormPlatform] = useState('youtube');
+  const [formPlatform, setFormPlatform] = useState('');
   const [formTeam, setFormTeam] = useState('Editorial');
   const [formBrand, setFormBrand] = useState('The News Movement');
   const [formContactDate, setFormContactDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -55,6 +55,7 @@ export default function App() {
   const [formBetas, setFormBetas] = useState('');
   const [formNextStep, setFormNextStep] = useState('');
   const [formEscalation, setFormEscalation] = useState('');
+  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitBanner, setSubmitBanner] = useState('');
   const [copiedReport, setCopiedReport] = useState(false);
@@ -63,6 +64,14 @@ export default function App() {
     localStorage.removeItem('caliber_platform_data');
     localStorage.setItem('caliber_platform_data_v2', JSON.stringify(platformData));
   }, [platformData]);
+
+  const openIntakeTab = () => {
+    if (selectedPlatform !== 'all') {
+      setFormPlatform(selectedPlatform);
+    }
+    setFormError('');
+    setActiveTab('intake');
+  };
 
   const handleResetAllData = () => {
     localStorage.removeItem('caliber_platform_data');
@@ -97,14 +106,14 @@ export default function App() {
     setTimeout(() => setSyncMessage(''), 3000);
   };
 
-  const pullFromAsana = async () => {
+  const pullFromAsana = useCallback(async () => {
     if (!asanaToken || !asanaProjectGid) {
       setSyncStatus('error');
       setSyncMessage('Enter your Asana PAT and Project GID first.');
       return;
     }
     setSyncStatus('syncing');
-    setSyncMessage('Pulling working group tasks from Asana...');
+    setSyncMessage('Pulling team submissions from Asana...');
     try {
       const res = await fetch(
         `https://app.asana.com/api/1.0/projects/${asanaProjectGid}/tasks?opt_fields=name,notes,completed,created_at,tags.name`,
@@ -117,33 +126,108 @@ export default function App() {
       setPlatformData((prev) => {
         const next = JSON.parse(JSON.stringify(prev));
         tasks.forEach((task) => {
+          const notes = task.notes || '';
           const titleLower = (task.name || '').toLowerCase();
+
+          // Match platform from explicit "Platform: ..." field first, then title/tags
+          const platformLineMatch = notes.match(/^Platform:\s*(.+)$/im);
+          const platformFieldVal = platformLineMatch ? platformLineMatch[1].trim().toLowerCase() : '';
+
           const matched = PLATFORMS.find(
             (p) =>
+              platformFieldVal === p.name.toLowerCase() ||
+              platformFieldVal.includes(p.id) ||
               titleLower.includes(p.id) ||
               titleLower.includes(p.name.toLowerCase()) ||
               (task.tags || []).some((t) => t.name.toLowerCase().includes(p.id))
           );
           if (!matched) return;
+
           const pData = next[matched.id];
-          const noteText = (task.notes || '').trim();
-          if (titleLower.includes('escalation') || titleLower.includes('[risk]')) {
+
+          // Extract structured fields written by Intake form
+          const brandMatch = notes.match(/^Brand \/ Unit:\s*(.+)$/im);
+          const submittedByMatch = notes.match(/^Submitted By:\s*(.+)$/im);
+          const contactDateMatch = notes.match(/^Last Known Contact Date:\s*(.+)$/im);
+          const contactMatch = notes.match(/^Platform Contact:\s*(.+)$/im);
+          const insightsMatch = notes.match(/Insights \/ Trends Working:\n([\s\S]*?)(?=\n(?:Betas \/ Rollouts|Recommended Next Step|Escalation Flagged):|$)/i);
+          const betasMatch = notes.match(/Betas \/ Rollouts:\n([\s\S]*?)(?=\n(?:Recommended Next Step|Escalation Flagged):|$)/i);
+          const nextStepMatch = notes.match(/Recommended Next Step:\n([\s\S]*?)(?=\nEscalation Flagged:|$)/i);
+          const escMatch = notes.match(/Escalation Flagged:\n([\s\S]*)$/i);
+
+          const brandPrefix = brandMatch ? `[${brandMatch[1].trim()}] ` : '';
+
+          // 1. Parse Contact
+          if (contactMatch) {
+            const rawContact = contactMatch[1].trim();
+            const isSenior = rawContact.includes('[SENIOR-MOST]');
+            const cleaned = rawContact.replace('[SENIOR-MOST]', '').trim();
+            const parenMatch = cleaned.match(/^(.+?)\s*\((.+)\)$/);
+            const cName = parenMatch ? parenMatch[1].trim() : cleaned;
+            const cTitle = parenMatch ? parenMatch[2].trim() : 'Platform Contact';
+
+            if (cName && !pData.contacts.some((c) => c.name.toLowerCase() === cName.toLowerCase())) {
+              if (isSenior) {
+                pData.contacts = pData.contacts.map((c) => ({ ...c, isSeniorMost: false }));
+              }
+              pData.contacts.unshift({
+                id: `asana-c-${task.gid}`,
+                name: cName,
+                title: cTitle,
+                team: submittedByMatch ? submittedByMatch[1].trim() : 'Synced from Asana',
+                isSeniorMost: isSenior || pData.contacts.length === 0,
+              });
+            }
+          }
+
+          // 2. Parse Insights
+          if (insightsMatch && insightsMatch[1].trim()) {
+            const insightText = `${brandPrefix}${insightsMatch[1].trim()}`;
+            if (!pData.insights.includes(insightText)) pData.insights.unshift(insightText);
+          } else if (!platformLineMatch && notes.trim() && !titleLower.includes('beta') && !titleLower.includes('escalation')) {
+            if (!pData.insights.includes(notes.trim())) pData.insights.unshift(notes.trim());
+          }
+
+          // 3. Parse Betas
+          if (betasMatch && betasMatch[1].trim()) {
+            const betaText = `${brandPrefix}${betasMatch[1].trim()}`;
+            if (!pData.betas.includes(betaText)) pData.betas.unshift(betaText);
+          } else if (!platformLineMatch && (titleLower.includes('beta') || titleLower.includes('rollout')) && notes.trim()) {
+            if (!pData.betas.includes(notes.trim())) pData.betas.unshift(notes.trim());
+          }
+
+          // 4. Parse Next Steps
+          if (nextStepMatch && nextStepMatch[1].trim()) {
+            pData.nextSteps = nextStepMatch[1].trim();
+          }
+
+          // 5. Parse Escalations
+          if (escMatch && escMatch[1].trim()) {
+            const escIssue = escMatch[1].trim();
+            if (!pData.escalations.some((e) => e.issue === escIssue)) {
+              pData.escalations.unshift({
+                id: task.gid,
+                issue: escIssue,
+                status: task.completed ? 'Resolved' : `Routed to ${matched.lead}`,
+                note: submittedByMatch ? `Submitted by ${submittedByMatch[1].trim()}` : 'Synced from Asana',
+              });
+            }
+          } else if (titleLower.includes('escalation') || titleLower.includes('[risk]')) {
             if (!pData.escalations.some((e) => e.issue === task.name)) {
               pData.escalations.unshift({
                 id: task.gid,
                 issue: task.name,
                 status: task.completed ? 'Resolved' : 'Open - Routed to Lead',
-                note: noteText || 'Synced from Asana'
+                note: notes.trim() || 'Synced from Asana',
               });
             }
-          } else if (titleLower.includes('beta') || titleLower.includes('rollout')) {
-            if (noteText && !pData.betas.includes(noteText)) pData.betas.unshift(noteText);
-          } else if (noteText && !pData.insights.includes(noteText)) {
-            pData.insights.unshift(noteText);
           }
-          if (task.created_at) {
-            const d = task.created_at.slice(0, 10);
-            if (pData.lastContactDate === '—' || d > pData.lastContactDate) pData.lastContactDate = d;
+
+          // 6. Update Last Contact Date & By
+          const d = contactDateMatch ? contactDateMatch[1].trim() : (task.created_at ? task.created_at.slice(0, 10) : '');
+          if (d && (pData.lastContactDate === '—' || d >= pData.lastContactDate)) {
+            pData.lastContactDate = d;
+            if (submittedByMatch) pData.lastContactBy = submittedByMatch[1].trim();
           }
         });
         return next;
@@ -155,7 +239,14 @@ export default function App() {
       setSyncStatus('error');
       setSyncMessage(err.message || 'Failed to sync with Asana.');
     }
-  };
+  }, [asanaToken, asanaProjectGid]);
+
+  // Auto-pull latest Asana entries whenever Report tab is opened if credentials exist
+  useEffect(() => {
+    if (userEmail && activeTab === 'report' && asanaToken && asanaProjectGid) {
+      pullFromAsana();
+    }
+  }, [userEmail, activeTab, asanaToken, asanaProjectGid, pullFromAsana]);
 
   const pushTaskToAsana = async (platformMeta, payload) => {
     if (!asanaToken || !asanaProjectGid) return false;
@@ -193,6 +284,11 @@ export default function App() {
 
   const handleIntakeSubmit = async (e) => {
     e.preventDefault();
+    if (!formPlatform) {
+      setFormError('Please tap a Platform Group above before submitting.');
+      return;
+    }
+    setFormError('');
     setSubmitting(true);
     const platformMeta = PLATFORMS.find((p) => p.id === formPlatform);
 
@@ -244,6 +340,7 @@ export default function App() {
       });
     } catch (_) {}
 
+    const submittedPlatformId = formPlatform;
     setFormContactName('');
     setFormContactTitle('');
     setFormIsSenior(false);
@@ -254,13 +351,14 @@ export default function App() {
     setSubmitting(false);
     setSubmitBanner(
       pushed
-        ? `Logged to Caliber Monthly Report & synced to Asana (${platformMeta.lead}).`
-        : `Logged to Caliber Monthly Report. Connect Asana in Sync tab to push tasks.`
+        ? `Logged to ${platformMeta.name} & synced to Asana (${platformMeta.lead}).`
+        : `Logged to ${platformMeta.name} locally. Connect Asana in Sync tab to share across team.`
     );
     setTimeout(() => {
       setSubmitBanner('');
+      setSelectedPlatform(submittedPlatformId);
       setActiveTab('report');
-    }, 1800);
+    }, 1500);
   };
 
   const promoteSeniorContact = (platformId, contactId) => {
@@ -368,7 +466,7 @@ export default function App() {
     : PLATFORMS.filter((p) => p.id === selectedPlatform);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#111111] flex flex-col pb-24">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#111111] flex flex-col pb-36">
       <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-md border-b border-[#111111] px-4 pt-safe pb-3">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <div>
@@ -387,13 +485,24 @@ export default function App() {
           </div>
 
           {activeTab === 'report' && (
-            <button
-              onClick={copyExecutiveReadout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#111111] text-xs font-semibold text-[#111111] active:bg-[#EAE7E1]"
-            >
-              {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5 text-[#111111]" />}
-              {copiedReport ? 'Copied' : 'Readout'}
-            </button>
+            <div className="flex items-center gap-2">
+              {asanaToken && asanaProjectGid && (
+                <button
+                  onClick={pullFromAsana}
+                  title="Refresh from Asana"
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-white border border-[#CCCCCC] text-xs font-semibold text-[#111111] active:bg-[#EAE7E1]"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+              <button
+                onClick={copyExecutiveReadout}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#111111] text-xs font-semibold text-[#111111] active:bg-[#EAE7E1]"
+              >
+                {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5 text-[#111111]" />}
+                {copiedReport ? 'Copied' : 'Readout'}
+              </button>
+            </div>
           )}
         </div>
       </header>
@@ -401,6 +510,18 @@ export default function App() {
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-4 space-y-5">
         {activeTab === 'report' && (
           <>
+            {!asanaToken && (
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-center justify-between gap-2">
+                <span>Connect Asana in <strong>Asana Sync</strong> so submissions sync across everyone's phones.</span>
+                <button
+                  onClick={() => setActiveTab('asana')}
+                  className="px-2.5 py-1 rounded bg-[#111111] text-[#FAF9F6] font-semibold whitespace-nowrap"
+                >
+                  Connect
+                </button>
+              </div>
+            )}
+
             <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
               <button
                 onClick={() => setSelectedPlatform('all')}
@@ -564,23 +685,45 @@ export default function App() {
               </div>
             )}
 
-            <div className="rounded-xl bg-white border border-[#DCD8D0] p-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-1.5">
-                    Platform Group
-                  </label>
-                  <select
-                    value={formPlatform}
-                    onChange={(e) => setFormPlatform(e.target.value)}
-                    className="w-full px-3 py-3 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-sm text-[#111111] focus:outline-none focus:border-[#111111]"
-                  >
-                    {PLATFORMS.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
+            {formError && (
+              <div className="p-3.5 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs font-semibold">
+                {formError}
+              </div>
+            )}
 
+            <div className="rounded-xl bg-white border border-[#DCD8D0] p-4 space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-2">
+                  1. Select Platform Group *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {PLATFORMS.map((p) => {
+                    const isSelected = formPlatform === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setFormPlatform(p.id);
+                          setFormError('');
+                        }}
+                        className={`px-3 py-2.5 rounded-lg text-xs font-bold border text-left flex items-center gap-2 transition ${
+                          isSelected
+                            ? 'bg-[#111111] text-[#FAF9F6] border-[#111111]'
+                            : 'bg-[#FAF9F6] text-[#111111] border-[#CCCCCC] hover:border-[#111111]'
+                        }`}
+                      >
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${isSelected ? 'bg-white/20 text-white' : p.color}`}>
+                          {p.badge}
+                        </span>
+                        <span className="truncate">{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-1.5">
                     Caliber Brand
@@ -595,9 +738,7 @@ export default function App() {
                     ))}
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-1.5">
                     Your Team
@@ -614,24 +755,24 @@ export default function App() {
                     <option>Product / Tech</option>
                   </select>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-1.5">
-                    Last Contact Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formContactDate}
-                    onChange={(e) => setFormContactDate(e.target.value)}
-                    className="w-full px-3 py-3 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-sm text-[#111111] focus:outline-none focus:border-[#111111]"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#444444] mb-1.5">
+                  Last Contact Date
+                </label>
+                <input
+                  type="date"
+                  value={formContactDate}
+                  onChange={(e) => setFormContactDate(e.target.value)}
+                  className="w-full px-3 py-3 rounded-lg bg-[#FAF9F6] border border-[#CCCCCC] text-sm text-[#111111] focus:outline-none focus:border-[#111111]"
+                />
               </div>
 
               <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E5E2DC] flex items-center justify-between text-xs">
                 <span className="text-[#555555]">Auto-Routes to Platform Lead:</span>
                 <span className="font-bold text-[#111111]">
-                  {PLATFORMS.find((p) => p.id === formPlatform)?.lead}
+                  {formPlatform ? PLATFORMS.find((p) => p.id === formPlatform)?.lead : 'Select a platform above'}
                 </span>
               </div>
             </div>
@@ -864,7 +1005,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-lg border-t border-[#DCD8D0] px-2 pt-2 pb-safe">
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-lg border-t border-[#DCD8D0] px-2 pt-2 pb-16">
         <div className="max-w-2xl mx-auto grid grid-cols-4 gap-1">
           <button
             onClick={() => setActiveTab('report')}
@@ -877,7 +1018,7 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => setActiveTab('intake')}
+            onClick={openIntakeTab}
             className={`flex flex-col items-center justify-center py-1.5 rounded-lg transition ${
               activeTab === 'intake' ? 'text-[#111111] font-bold' : 'text-[#777777]'
             }`}
