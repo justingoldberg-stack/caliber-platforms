@@ -8,6 +8,8 @@ import {
 const ALLOWED_DOMAIN = 'caliberinc.co';
 const BRAND_NAME = 'CALIBER PLATFORMS';
 const PORTFOLIO_BRANDS = ['The News Movement', 'The Recount', 'Capsule', 'The Caliber Collective', 'SaySo'];
+const SUPABASE_URL = 'https://tjfcgpmkrasygkgnsxti.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_VyA0UtUQ3bIGRgeMVtVVWQ_uSIzQmHw';
 
 const PLATFORMS = [
   { id: 'youtube', name: 'YouTube', lead: 'Justin Goldberg', badge: 'YT', color: 'text-red-700 bg-red-50 border-red-200' },
